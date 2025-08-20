@@ -17,34 +17,25 @@ class Transakcija(db.Entity):
 
 db.generate_mapping(create_tables=True)
 
-# --------------------------
-# 2️⃣ Home ruta
-# --------------------------
 @app.route('/')
 def home():
     return "MoneyFlow backend radi!"
 
-# --------------------------
-# 3️⃣ Dodavanje transakcije (POST)
-# --------------------------
 @app.route('/transakcije', methods=['POST'])
 @db_session
 def add_transakcija():
     data = request.json
 
-    # Provjera da JSON sadrži sve što nam treba
     required_fields = ['vrsta', 'iznos', 'opis', 'datum']
     for f in required_fields:
         if f not in data:
             return jsonify({"error": f"Nedostaje polje: {f}"}), 400
 
-    # Sigurna konverzija datuma
     try:
         datum_obj = datetime.fromisoformat(data['datum'])
     except ValueError:
         return jsonify({"error": "Datum nije u ISO formatu, npr. 2025-08-19T12:00:00"}), 400
 
-    # Kreiranje nove transakcije
     nova = Transakcija(
         vrsta=data['vrsta'],
         iznos=data['iznos'],
@@ -54,24 +45,17 @@ def add_transakcija():
     commit()
     return jsonify({"id": nova.id})
 
-# --------------------------
-# 4️⃣ Dohvat svih transakcija (GET)
-# --------------------------
 @app.route('/transakcije', methods=['GET'])
 @db_session
 def get_transakcije():
-    # Čitanje query parametara
     vrsta = request.args.get('vrsta')  # npr. 'prihod' ili 'trošak'
     sort_by = request.args.get('sort_by')  # npr. 'iznos' ili 'datum'
     order = request.args.get('order', 'asc')  # 'asc' ili 'desc', default asc
 
-    # Baza: filtriranje po vrsti
     query = Transakcija.select(lambda t: t.vrsta == vrsta) if vrsta else Transakcija.select()
 
-    # Pretvaranje u listu da možemo sortirati u Pythonu
     lista = list(query)
 
-    # Sortiranje
     if sort_by:
         reverse = True if order == 'desc' else False
         if sort_by == 'iznos':
@@ -79,7 +63,6 @@ def get_transakcije():
         elif sort_by == 'datum':
             lista.sort(key=lambda t: t.datum, reverse=reverse)
 
-    # Formiranje JSON-a
     rezultat = []
     for t in lista:
         rezultat.append({
@@ -102,7 +85,6 @@ def update_transakcija(transakcija_id):
 
     data = request.json or {}
 
-    # (Opcionalno) vrsta – dozvoli samo 'prihod' ili 'trošak'
     if "vrsta" in data:
         if data["vrsta"] not in ("prihod", "trošak"):
             return jsonify({"error": "vrsta mora biti 'prihod' ili 'trošak'"}), 400
